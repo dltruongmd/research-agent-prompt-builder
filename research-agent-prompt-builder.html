@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tự xây prompt cho Research Agent</title>
+<style>
+  :root{
+    --accent:#E8590C;
+    --accent-soft:#FFF1E8;
+    --ink:#15203B;
+    --ink-soft:#5A647C;
+    --line:#DDE2EC;
+    --panel:#10182E;
+    --panel-text:#EAF0FF;
+    --bg:#FAFBFD;
+    --good:#1F9D55;
+    --radius:12px;
+    font-size:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+    background:var(--bg);color:var(--ink);
+    line-height:1.55;min-height:100vh;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:48px 24px 80px}
+
+  /* ---------- Header ---------- */
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:8px;
+    color:var(--accent);font-weight:700;font-size:.8rem;
+    letter-spacing:.14em;text-transform:uppercase;margin-bottom:12px;
+  }
+  .eyebrow .star{
+    width:26px;height:26px;border-radius:50%;
+    background:var(--accent);color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:.85rem;
+  }
+  h1{font-size:clamp(1.7rem,4vw,2.5rem);font-weight:800;letter-spacing:-.01em}
+  .lede{color:var(--ink-soft);max-width:760px;margin-top:10px}
+  .lede b{color:var(--ink)}
+
+  /* ---------- Layout ---------- */
+  .grid{
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:28px;margin-top:34px;align-items:start;
+  }
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+  /* ---------- Form ---------- */
+  .field-label{
+    display:flex;align-items:center;gap:10px;
+    font-weight:700;font-size:.95rem;margin:18px 0 8px;
+  }
+  .badge{
+    width:26px;height:26px;border-radius:50%;flex:0 0 26px;
+    display:inline-flex;align-items:center;justify-content:center;
+    color:#fff;font-size:.8rem;font-weight:800;
+  }
+  .b-r{background:#E8590C}.b-c1{background:#0E7C86}.b-t{background:#C2255C}
+  .b-o{background:#5F3DC4}.b-c2{background:#1864AB}
+
+  select,textarea,input[type=text]{
+    width:100%;border:1.5px solid var(--line);border-radius:var(--radius);
+    background:#fff;padding:13px 15px;font:inherit;color:var(--ink);
+    transition:border-color .15s, box-shadow .15s;
+  }
+  textarea{resize:vertical;min-height:52px}
+  select:focus,textarea:focus,input:focus{
+    outline:none;border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(232,89,12,.15);
+  }
+  .picker-label{font-weight:700;margin-bottom:8px;display:block}
+  .picker-label .emoji{margin-right:6px}
+
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;
+    border:none;border-radius:10px;padding:11px 18px;
+    font:inherit;font-weight:700;cursor:pointer;
+    transition:transform .1s, background .15s;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn-ghost{
+    background:#fff;border:1.5px solid var(--line);color:var(--ink);
+    margin-top:22px;
+  }
+  .btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+
+  /* ---------- Prompt panel ---------- */
+  .panel{
+    position:sticky;top:24px;
+    background:var(--panel);border-radius:16px;
+    padding:54px 26px 26px;color:var(--panel-text);
+    box-shadow:0 18px 40px rgba(16,24,46,.25);
+  }
+  .panel .copy{
+    position:absolute;top:14px;right:14px;
+    background:var(--accent);color:#fff;
+  }
+  .panel .copy.done{background:var(--good)}
+  .panel pre{
+    white-space:pre-wrap;word-wrap:break-word;
+    font-family:Consolas,"JetBrains Mono",Menlo,monospace;
+    font-size:.9rem;line-height:1.75;
+  }
+  .panel .hint{
+    margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.14);
+    font-size:.78rem;color:#9FB0D6;
+  }
+
+  /* ---------- Footer ---------- */
+  .foot{margin-top:40px;color:var(--ink-soft);font-size:.85rem}
+
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow"><span class="star">★</span> Công cụ tương tác</div>
+  <h1>Tự xây prompt cho Research Agent</h1>
+  <p class="lede">Bạn chỉ cần chọn 1 trong <b>20 mẫu</b> gợi ý bên dưới (và tự do điều chỉnh theo ý mình). Prompt hoàn chỉnh sẽ tự động được ghép ở khung bên phải để bạn sao chép và sử dụng ngay.</p>
+
+  <div class="grid">
+    <!-- LEFT: form -->
+    <div>
+      <label class="picker-label" for="tpl"><span class="emoji">📋</span>Chọn mẫu công việc phù hợp với bạn (20 mẫu gợi ý)</label>
+      <select id="tpl">
+        <option value="">— Chọn mẫu —</option>
+      </select>
+
+      <div class="field-label"><span class="badge b-r">R</span>Vai trò (Role)</div>
+      <textarea id="f-role" rows="1" placeholder="VD: trợ lý nghiên cứu thị trường ngành F&amp;B"></textarea>
+
+      <div class="field-label"><span class="badge b-c1">C</span>Bối cảnh (Context)</div>
+      <textarea id="f-context" rows="1" placeholder="VD: phục vụ đội marketing, đối tượng đọc là quản lý"></textarea>
+
+      <div class="field-label"><span class="badge b-t">T</span>Nhiệm vụ (Task)</div>
+      <textarea id="f-task" rows="1" placeholder="VD: tổng hợp xu hướng thị trường cà phê VN 2025–2026"></textarea>
+
+      <div class="field-label"><span class="badge b-o">O</span>Đầu ra mong muốn (Output)</div>
+      <textarea id="f-output" rows="1" placeholder="VD: báo cáo 1 trang, tiếng Việt, có trích dẫn nguồn"></textarea>
+
+      <div class="field-label"><span class="badge b-c2">C</span>Ràng buộc (Constraints)</div>
+      <textarea id="f-constraints" rows="1" placeholder="VD: ưu tiên nguồn uy tín; nếu không chắc thì nói rõ"></textarea>
+
+      <button class="btn btn-ghost" id="btn-random">↺ Ví dụ khác</button>
+    </div>
+
+    <!-- RIGHT: assembled prompt -->
+    <div class="panel">
+      <button class="btn copy" id="btn-copy">📄 Sao chép</button>
+      <pre id="prompt-out"></pre>
+      <div class="hint">Mẹo: chỉnh trực tiếp 5 ô bên trái — prompt sẽ tự cập nhật theo thời gian thực.</div>
+    </div>
+  </div>
+
+  <p class="foot">Cấu trúc prompt: <b>R</b>ole → <b>C</b>ontext → <b>T</b>ask → <b>O</b>utput → <b>C</b>onstraints, kèm quy trình tra cứu 4 bước và quy tắc trích dẫn nguồn cố định.</p>
+</div>
+
+<script>
+/* ---------- 20 mẫu gợi ý ---------- */
+const TEMPLATES = [
+  { name:"Marketing F&B",
+    role:"trợ lý nghiên cứu thị trường ngành F&B",
+    context:"phục vụ đội marketing, đối tượng đọc là quản lý",
+    task:"tổng hợp xu hướng thị trường cà phê VN 2025–2026",
+    output:"báo cáo 1 trang, tiếng Việt, có trích dẫn nguồn",
+    constraints:"ưu tiên nguồn uy tín; nếu không chắc thì nói rõ" },
+  { name:"Tuyển dụng IT",
+    role:"trợ lý nghiên cứu thị trường nhân lực công nghệ",
+    context:"phục vụ phòng tuyển dụng, đối tượng đọc là HR manager",
+    task:"khảo sát mặt bằng lương lập trình viên backend tại VN 2026",
+    output:"bảng so sánh lương theo cấp bậc + nhận định 200 từ, có nguồn",
+    constraints:"chỉ dùng số liệu từ báo cáo lương chính thức; ghi rõ thời điểm khảo sát" },
+  { name:"Chủ shop thời trang",
+    role:"trợ lý nghiên cứu xu hướng thời trang bán lẻ",
+    context:"phục vụ chủ shop nhỏ, đối tượng đọc là người không chuyên phân tích",
+    task:"tìm 5 xu hướng thời trang nữ hè 2026 đang lên tại VN",
+    output:"danh sách 5 xu hướng, mỗi xu hướng 3–4 câu, kèm link nguồn",
+    constraints:"ngôn ngữ đơn giản, dễ hiểu; ưu tiên nguồn trong nước" },
+  { name:"Phân tích tài chính",
+    role:"trợ lý nghiên cứu dữ liệu tài chính doanh nghiệp",
+    context:"phục vụ chuyên viên phân tích, đối tượng đọc là trưởng phòng đầu tư",
+    task:"tổng hợp kết quả kinh doanh ngành ngân hàng VN quý gần nhất",
+    output:"báo cáo 1 trang gồm số liệu chính + 3 nhận định, trích nguồn đầy đủ",
+    constraints:"chỉ dùng BCTC công bố và nguồn báo chí tài chính uy tín; không khuyến nghị mua/bán" },
+  { name:"Sales B2B SaaS",
+    role:"trợ lý nghiên cứu khách hàng tiềm năng B2B",
+    context:"phục vụ đội sales SaaS, đối tượng đọc là account executive",
+    task:"lập hồ sơ nghiên cứu 1 doanh nghiệp mục tiêu trước buổi demo",
+    output:"one-pager: quy mô, sản phẩm, tin tức gần đây, 3 pain-point giả định, có nguồn",
+    constraints:"chỉ dùng thông tin công khai; phân biệt rõ dữ kiện và suy luận" },
+  { name:"Bất động sản",
+    role:"trợ lý nghiên cứu thị trường bất động sản",
+    context:"phục vụ môi giới, đối tượng đọc là khách mua để ở",
+    task:"so sánh mặt bằng giá căn hộ 2PN tại 3 khu vực TP.HCM",
+    output:"bảng so sánh giá + ưu nhược điểm từng khu, kèm link tin đăng/nguồn",
+    constraints:"ghi rõ thời điểm khảo giá; không cam kết tiềm năng tăng giá" },
+  { name:"Giáo dục/đào tạo",
+    role:"trợ lý nghiên cứu chương trình đào tạo",
+    context:"phục vụ trung tâm đào tạo, đối tượng đọc là giám đốc chương trình",
+    task:"khảo sát các khóa học AI cho người đi làm đang có trên thị trường VN",
+    output:"bảng so sánh 5–7 khóa: nội dung, thời lượng, học phí, kèm nguồn",
+    constraints:"chỉ liệt kê khóa còn tuyển sinh; ghi rõ ngày tra cứu" },
+  { name:"Chăm sóc khách hàng",
+    role:"trợ lý nghiên cứu trải nghiệm khách hàng",
+    context:"phục vụ đội CSKH, đối tượng đọc là trưởng nhóm chăm sóc",
+    task:"tổng hợp các phàn nàn phổ biến về dịch vụ giao hàng trên mạng xã hội",
+    output:"danh sách 5 nhóm vấn đề + ví dụ trích dẫn, kèm link nguồn",
+    constraints:"ẩn danh thông tin cá nhân khách hàng; không suy diễn động cơ" },
+  { name:"Logistics/Vận hành",
+    role:"trợ lý nghiên cứu chuỗi cung ứng và vận tải",
+    context:"phục vụ phòng vận hành, đối tượng đọc là quản lý logistics",
+    task:"cập nhật biến động cước vận tải biển tuyến VN – Mỹ 6 tháng gần đây",
+    output:"tóm tắt 1 trang: diễn biến giá, nguyên nhân, dự báo từ nguồn, có trích dẫn",
+    constraints:"phân biệt số liệu thực tế và dự báo; ghi rõ đơn vị tính" },
+  { name:"Content Creator/KOL",
+    role:"trợ lý nghiên cứu nội dung và xu hướng mạng xã hội",
+    context:"phục vụ creator cá nhân, đối tượng đọc là chính creator",
+    task:"tìm 10 chủ đề video ngắn đang viral trong ngách sức khỏe – làm đẹp",
+    output:"danh sách 10 ý tưởng + lý do đang hot + link video tham khảo",
+    constraints:"ưu tiên xu hướng 30 ngày gần nhất; không gợi ý nội dung sai lệch y khoa" },
+  { name:"Nhà đầu tư cá nhân",
+    role:"trợ lý nghiên cứu thông tin đầu tư",
+    context:"phục vụ nhà đầu tư cá nhân, đối tượng đọc là người mới tìm hiểu",
+    task:"tổng hợp tin tức và sự kiện chính ảnh hưởng thị trường chứng khoán VN tuần qua",
+    output:"bản tin 1 trang: 5 tin chính + tác động tóm tắt, kèm nguồn",
+    constraints:"chỉ tổng hợp thông tin, tuyệt đối không khuyến nghị mua/bán; ghi rõ ngày" },
+  { name:"Product Manager",
+    role:"trợ lý nghiên cứu sản phẩm và đối thủ cạnh tranh",
+    context:"phục vụ product team, đối tượng đọc là PM và designer",
+    task:"phân tích tính năng onboarding của 3 ứng dụng cùng ngành",
+    output:"bảng so sánh tính năng + 3 bài học rút ra, kèm nguồn/ảnh chụp tham khảo",
+    constraints:"mô tả khách quan; tách rõ quan sát và đề xuất" },
+  { name:"Nhân sự C&B",
+    role:"trợ lý nghiên cứu chính sách lương thưởng phúc lợi",
+    context:"phục vụ phòng nhân sự, đối tượng đọc là HR director",
+    task:"cập nhật thay đổi quy định BHXH và lương tối thiểu vùng mới nhất",
+    output:"tóm tắt 1 trang các thay đổi + mốc hiệu lực, trích dẫn văn bản gốc",
+    constraints:"chỉ dùng nguồn văn bản pháp luật chính thức; ghi rõ số hiệu văn bản" },
+  { name:"Du lịch/Lữ hành",
+    role:"trợ lý nghiên cứu thị trường du lịch",
+    context:"phục vụ công ty lữ hành, đối tượng đọc là trưởng phòng sản phẩm tour",
+    task:"khảo sát xu hướng du lịch của khách Việt mùa hè 2026",
+    output:"báo cáo 1 trang: 5 xu hướng + điểm đến nổi bật, có trích nguồn",
+    constraints:"ưu tiên khảo sát và số liệu chính thức của ngành du lịch; ghi rõ thời điểm" },
+  { name:"Quản lý phòng khám",
+    role:"trợ lý nghiên cứu thị trường dịch vụ y tế – thẩm mỹ",
+    context:"phục vụ ban giám đốc phòng khám, đối tượng đọc là giám đốc chuyên môn",
+    task:"tổng hợp xu hướng dịch vụ thẩm mỹ da được quan tâm tại VN 2026",
+    output:"báo cáo 1 trang: xu hướng dịch vụ + hành vi khách hàng, có trích dẫn nguồn",
+    constraints:"chỉ dùng nguồn uy tín về y khoa và thị trường; không đưa khuyến cáo điều trị" },
+  { name:"Pháp chế/Legal",
+    role:"trợ lý nghiên cứu văn bản và tin tức pháp lý",
+    context:"phục vụ phòng pháp chế doanh nghiệp, đối tượng đọc là luật sư nội bộ",
+    task:"rà soát quy định mới liên quan thương mại điện tử có hiệu lực năm 2026",
+    output:"bảng tổng hợp: văn bản, nội dung chính, ngày hiệu lực, link nguồn gốc",
+    constraints:"chỉ dùng cổng thông tin pháp luật chính thức; không diễn giải thay tư vấn pháp lý" },
+  { name:"Thương mại điện tử",
+    role:"trợ lý nghiên cứu thị trường thương mại điện tử",
+    context:"phục vụ chủ gian hàng online, đối tượng đọc là người vận hành shop",
+    task:"phân tích ngành hàng chăm sóc da trên các sàn TMĐT VN quý gần nhất",
+    output:"tóm tắt 1 trang: doanh số ước tính, top sản phẩm, xu hướng giá, kèm nguồn",
+    constraints:"ghi rõ số liệu là ước tính từ bên thứ ba; nêu rõ kỳ dữ liệu" },
+  { name:"Founder gọi vốn",
+    role:"trợ lý nghiên cứu thị trường và nhà đầu tư",
+    context:"phục vụ founder startup, đối tượng đọc là đội ngũ sáng lập",
+    task:"lập danh sách quỹ đầu tư đang hoạt động tại VN phù hợp vòng seed",
+    output:"bảng 10 quỹ: khẩu vị đầu tư, ticket size, deal gần đây, link nguồn",
+    constraints:"chỉ dùng thông tin công khai; ghi chú nếu dữ liệu cũ hơn 12 tháng" },
+  { name:"Nông sản xuất khẩu",
+    role:"trợ lý nghiên cứu thị trường nông sản quốc tế",
+    context:"phục vụ doanh nghiệp xuất khẩu, đối tượng đọc là giám đốc kinh doanh",
+    task:"cập nhật giá và quy định nhập khẩu sầu riêng vào thị trường Trung Quốc",
+    output:"báo cáo 1 trang: diễn biến giá, quy định mới, cơ hội – rủi ro, có nguồn",
+    constraints:"ưu tiên nguồn hải quan và hiệp hội ngành hàng; ghi rõ ngày cập nhật" },
+  { name:"NGO/Phi lợi nhuận",
+    role:"trợ lý nghiên cứu cho tổ chức phi lợi nhuận",
+    context:"phục vụ đội gây quỹ, đối tượng đọc là quản lý chương trình",
+    task:"tìm các quỹ tài trợ quốc tế đang mở hồ sơ cho dự án giáo dục tại VN",
+    output:"bảng tổng hợp: tên quỹ, hạn nộp, mức tài trợ, yêu cầu chính, link nguồn",
+    constraints:"chỉ liệt kê chương trình còn mở; kiểm tra hạn nộp từ trang chính thức" }
+];
+
+/* ---------- Phần cố định của prompt ---------- */
+const PROCESS_LINE = "Quy trình: (1) làm rõ phạm vi → (2) tìm web nhiều nguồn → (3) đối chiếu, loại trùng → (4) tổng hợp.";
+const FOOTER = 'Luôn trích dẫn nguồn (tên + link). Không suy diễn ngoài nguồn tin (nếu không tìm thấy thông tin từ kết quả tìm kiếm, hãy ghi rõ "Không tìm thấy thông tin từ nguồn tra cứu" thay vì tự phỏng đoán).';
+
+/* ---------- DOM ---------- */
+const $ = id => document.getElementById(id);
+const fields = {
+  role: $("f-role"), context: $("f-context"), task: $("f-task"),
+  output: $("f-output"), constraints: $("f-constraints")
+};
+const sel = $("tpl"), out = $("prompt-out"),
+      btnCopy = $("btn-copy"), btnRandom = $("btn-random");
+
+/* populate dropdown */
+TEMPLATES.forEach((t,i)=>{
+  const o = document.createElement("option");
+  o.value = i; o.textContent = t.name;
+  sel.appendChild(o);
+});
+
+/* ---------- Ghép prompt ---------- */
+function buildPrompt(){
+  const r = fields.role.value.trim()        || "…(vai trò)…";
+  const c = fields.context.value.trim()     || "…(bối cảnh)…";
+  const t = fields.task.value.trim()        || "…(nhiệm vụ)…";
+  const o = fields.output.value.trim()      || "…(đầu ra)…";
+  const k = fields.constraints.value.trim() || "…(ràng buộc)…";
+  return `Bạn là Research Agent — ${r}.
+Bối cảnh: ${c}.
+Nhiệm vụ: ${t}.
+${PROCESS_LINE}
+Đầu ra: ${o}.
+Ràng buộc: ${k}.
+${FOOTER}`;
+}
+function render(){ out.textContent = buildPrompt(); }
+
+/* fill from template */
+function applyTemplate(i){
+  const t = TEMPLATES[i]; if(!t) return;
+  fields.role.value = t.role;
+  fields.context.value = t.context;
+  fields.task.value = t.task;
+  fields.output.value = t.output;
+  fields.constraints.value = t.constraints;
+  autosizeAll(); render();
+}
+
+/* events */
+sel.addEventListener("change", e => { if(e.target.value!=="") applyTemplate(+e.target.value); });
+Object.values(fields).forEach(f=>{
+  f.addEventListener("input", ()=>{ autosize(f); render(); });
+});
+btnRandom.addEventListener("click", ()=>{
+  let i;
+  do { i = Math.floor(Math.random()*TEMPLATES.length); } while(String(i)===sel.value && TEMPLATES.length>1);
+  sel.value = i; applyTemplate(i);
+});
+btnCopy.addEventListener("click", async ()=>{
+  const text = buildPrompt();
+  try{
+    await navigator.clipboard.writeText(text);
+  }catch(_){
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand("copy"); ta.remove();
+  }
+  btnCopy.textContent = "✓ Đã sao chép";
+  btnCopy.classList.add("done");
+  setTimeout(()=>{ btnCopy.textContent = "📄 Sao chép"; btnCopy.classList.remove("done"); }, 1600);
+});
+
+/* autosize textareas */
+function autosize(el){ el.style.height="auto"; el.style.height=(el.scrollHeight+2)+"px"; }
+function autosizeAll(){ Object.values(fields).forEach(autosize); }
+
+/* init: mẫu đầu tiên giống slide gốc */
+sel.value = 0; applyTemplate(0);
+</script>
+</body>
+</html>
